@@ -1,0 +1,165 @@
+# Multi-Model PR Review System Configuration
+
+# GitHub Configuration
+github:
+  token: "${GITHUB_TOKEN}"
+  repo_owner: "${GITHUB_REPO_OWNER}"
+  repo_name: "${GITHUB_REPO_NAME}"
+  enterprise_url: "${GITHUB_ENTERPRISE_URL}"  # Leave empty for github.com
+
+# CircuIT API Configuration
+circuit:
+  client_id: "${CISCO_CLIENT_ID}"
+  client_secret: "${CISCO_CLIENT_SECRET}"
+  app_key: "${CISCO_APP_KEY}"
+  
+  # Models to use for review (in order of preference)
+  # POC Configuration: Best 2-Model Setup
+  # PHI-4 (local) + GPT-4.1 (CircuIT) = Optimal quality, speed, and diversity
+  models:
+    - name: "gpt-4.1"
+      enabled: true
+      description: "Deep analysis with 1M context - Best quality"
+    - name: "gpt-4o-mini"
+      enabled: false
+      description: "Disabled for POC - gpt-4.1 is significantly better"
+    - name: "gpt-4o"
+      enabled: false
+      description: "Disabled - No advantage over gpt-4.1 (smaller context)"
+
+# Local Model Configuration
+local:
+  ollama_url: "http://localhost:11434"
+  model: "phi4"
+  enabled: true
+
+# Cursor AI Agent Configuration
+cursor_agent:
+  enabled: true  # Set to true to include Cursor AI Agent reviews
+  timeout: 180   # Timeout in seconds for cursor-agent command
+
+# Review Summarizer Configuration
+summarizer:
+  # Which model to use for summarizing all reviews
+  # Options: "phi4", "gpt-4.1", "gpt-4o-mini", "gpt-4o", "cursor-agent"
+  model: "gpt-4.1"
+  include_individual_reviews: false  # Include each model's review in summary
+
+# Operating Mode Configuration
+mode:
+  # Options: "watch" or "singlestep"
+  type: "singlestep"
+  
+  # Watch Mode Settings
+  watch:
+    poll_interval: 60  # Check for new PRs every N seconds
+    
+  # SingleStep Mode Settings
+  singlestep:
+    # Selection method: "time", "latest", or "specific"
+    selection_method: "latest"  # ⭐ Testing with "latest" - easiest
+    
+    # Time-based selection (when selection_method = "time")
+    time:
+      lookback_minutes: 120  # Review PRs from last X minutes
+    
+    # Latest N PRs selection (when selection_method = "latest")
+    latest:
+      count: 1  # ⭐ Test with just 1 PR first
+    
+    # Specific PR numbers (when selection_method = "specific")
+    specific:
+      pr_numbers: [5174, 5172]  # List of specific PR numbers to review
+  
+  # PR Selection Criteria
+  pr_selection:
+    # How to sort PRs: "updated" or "created"
+    # - "updated": Most recently updated (includes comments, commits, etc.)
+    # - "created": Most recently opened/created (ignores later updates)
+    sort_by: "created"  # Recommended: "created" for truly latest PRs
+    
+    # Maximum age of PRs to consider (in days)
+    # PRs older than this will be skipped even if recently updated
+    max_age_days: 7  # Only review PRs created in last 7 days (more relevant)
+
+# Review Frequency Control
+review_frequency:
+  # When to generate reviews:
+  # - "on_create": Only review when PR is first created (one-time review)
+  # - "on_update": Review on every update (commits, force-push, etc.)
+  # - "manual": Only when manually triggered (SingleStep with specific PRs)
+  trigger: "on_create"  # Options: "on_create", "on_update", "manual"
+  
+  # Track reviewed PRs to avoid duplicates (for on_create mode)
+  tracking:
+    enabled: true
+    tracking_file: "./reviewed_prs.json"  # Stores PRs already reviewed
+
+# Post-Processing Configuration
+post_processing:
+  
+  # 1. SAVE TO FILE
+  save:
+    enabled: true
+    directory: "./pr_reviews"  # Where to save review files
+    filename_format: "PR_{pr_number}_{timestamp}.md"  # Format: PR_123_20250103_125430.md
+  
+  # 2. DISPLAY IN CONSOLE
+  display:
+    enabled: true
+    show_full_review: true  # Show complete review in console
+    show_summary_only: false  # If true, only show summary stats
+  
+  # 3. COMMUNICATE VIA EMAIL
+  communicate:
+    enabled: false  # Set to true when email is configured
+    
+    # Email server settings
+    email:
+      smtp_server: "smtp.cisco.com"
+      smtp_port: 587
+      from_address: "pr-review-bot@cisco.com"
+      subject: "GenAI Code Review - PR #{pr_number}: {pr_title}"
+    
+    # Recipient selection (multiple can be enabled)
+    recipients:
+      pr_owner:
+        enabled: true
+        # Email will be fetched from GitHub if available
+      
+      pr_owner_manager:
+        enabled: false  # Enable if manager lookup is available
+        # Requires additional configuration or API
+      
+      tool_admin:
+        enabled: true
+        # Comma-separated email addresses
+        emails: "admin1@cisco.com,admin2@cisco.com"
+  
+  # 4. UPDATE GIT (Post to GitHub PR)
+  update_git:
+    enabled: false  # ⭐ Disabled for testing - won't post to GitHub yet
+    comment_header: "## 🤖 GenAI Code Review"
+    tag_reviewers: false  # @mention PR owner in comment
+    
+    # Review frequency for GitHub comments
+    # - "always": Post comment every time review is generated
+    # - "once": Only post comment once per PR (respects review_frequency.trigger)
+    # - "on_request": Only when review is manually requested
+    frequency: "once"  # Options: "always", "once", "on_request"
+
+# Review Focus Areas (what to emphasize in reviews)
+focus_areas:
+  - "Security vulnerabilities"
+  - "Code quality and maintainability"
+  - "Performance issues"
+  - "Best practices"
+  - "Bug detection"
+  - "Test coverage"
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  log_file: "./pr_review.log"
+  console_output: true
+

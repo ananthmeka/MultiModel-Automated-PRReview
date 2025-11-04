@@ -1,0 +1,6 @@
+# Multi-Model PR Review System Dependencies
+
+requests>=2.31.0
+PyYAML>=6.0.1
+anthropic>=0.39.0  # For Cursor AI Agent (Claude API)
+
